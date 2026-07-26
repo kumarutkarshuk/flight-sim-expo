@@ -1,50 +1,74 @@
-# Welcome to your Expo app 👋
+# Flight Sim
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+A small out-the-window flight simulator for Expo (SDK 54), rendering with
+`expo-gl` + three.js and flying on a real lift/drag/thrust/gravity model.
 
-## Get started
-
-1. Install dependencies
-
-   ```bash
-   npm install
-   ```
-
-2. Start the app
-
-   ```bash
-   npx expo start
-   ```
-
-In the output, you'll find options to open the app in a
-
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
+## Running
 
 ```bash
-npm run reset-project
+bun install
+bun run start
 ```
 
-This command will move the starter code to the **app-example** directory and create a blank **app** directory where you can start developing.
+Then open it in Expo Go or a development build. The app is landscape only.
+`expo-gl` is bundled with Expo Go, so no custom native build is required.
 
-## Learn more
+Fly it on a physical phone if you can. The iOS Simulator has no hardware
+OpenGL — it reports `Apple Software Renderer` and rasterises every pixel on the
+CPU, so a full-screen 3D view there costs seconds per frame and never paints.
+The app detects that renderer and drops to a quarter-resolution drawing buffer
+stretched over the screen, which holds 60 fps in the simulator at the cost of a
+soft image. On device the scene renders at full native resolution.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Flying it
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+You start on runway 36, engine idling.
 
-## Join the community
+| Control | What it does |
+| --- | --- |
+| Throttle (left) | Engine power, 0 to 100% |
+| Stick (right) | Pull back for nose up, left/right to bank |
+| `< RUD` / `RUD >` | Rudder, and nosewheel steering on the ground |
+| `BRAKE` | Wheel brakes |
+| `COCKPIT` / `CHASE` | Switch between the eye point and an external view |
+| `RUNWAY` / `IN AIR` | Reset onto the threshold, or start airborne at 1500 ft |
 
-Join our community of developers creating universal apps.
+Full throttle, keep straight with the rudder, and ease back at about 55 kt. She
+stalls around 48 kt, cruises near 120 kt and climbs at roughly 700 fpm.
 
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+Land under 700 fpm of sink, wings level and pointed down the runway, and the
+touchdown gets graded. Exceed those and you break the aeroplane.
+
+## How it fits together
+
+```
+src/sim/       flight model, no framework dependencies
+  aircraft.ts    Cessna-172-class constants
+  mathx.ts       vector and quaternion helpers
+  physics.ts     fixed 120 Hz step, NED frame, quaternion attitude
+src/render/
+  renderer.ts    expo-gl canvas shim and the NED <-> three.js frame conversion
+  scene.ts       sky, farmland, airport, wrapping scenery lattices, cameras
+  textures.ts    every texture, generated procedurally at startup
+src/components/  HUD and touch controls
+app/index.tsx    frame loop tying the three together
+```
+
+Translational motion uses genuine aerodynamics, which is what makes stalls,
+glides and climb performance behave. Rotation uses a damped rate-command model
+scaled by dynamic pressure, so the controls go mushy near the stall, with static
+stability, dihedral effect and turn coordination layered on top. Attitude is a
+quaternion, so aerobatics do not hit gimbal lock.
+
+The simulation state lives in a ref and never triggers a React render. Smooth
+HUD elements are driven by Reanimated shared values written from the frame loop;
+the numeric readouts refresh from a 12 Hz snapshot.
+
+## Checks
+
+```bash
+bun scripts/flight-check.ts      # performance against real aircraft numbers
+bun scripts/frame-check.ts       # NED <-> three.js conversion
+bun scripts/scene-check.ts       # headless scene graph and a 3 minute flight
+bun scripts/preview-textures.ts  # dump the procedural textures to PNG
+```

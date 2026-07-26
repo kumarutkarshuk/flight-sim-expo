@@ -3,7 +3,7 @@
     "name": "flight-sim-expo",
     "slug": "flight-sim-expo",
     "version": "1.0.0",
-    "orientation": "portrait",
+    "orientation": "landscape",
     "icon": "./assets/images/icon.png",
     "scheme": "flightsimexpo",
     "userInterfaceStyle": "automatic",
